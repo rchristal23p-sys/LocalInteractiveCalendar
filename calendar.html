@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Photo Calendar</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --text-color: #333;
+            --bg-color: #f4f7f6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .calendar-container {
+            background: #fff;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 800px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Photo Header Section */
+        .photo-header {
+            position: relative;
+            height: 300px;
+            background: #e0e0e0;
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            padding: 20px;
+            transition: background 0.3s ease;
+        }
+
+        .photo-header::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 100%);
+            z-index: 1;
+        }
+
+        .month-year-display {
+            position: relative;
+            z-index: 2;
+            color: #fff;
+        }
+
+        .month-year-display h1 {
+            font-size: 2.5rem;
+            font-weight: 600;
+        }
+
+        .month-year-display p {
+            font-size: 1.2rem;
+            opacity: 0.8;
+        }
+
+        /* Photo Upload Controls */
+        .upload-btn {
+            position: relative;
+            z-index: 2;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(5px);
+            color: #fff;
+            border: 2px dashed rgba(255, 255, 255, 0.6);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .upload-btn:hover {
+            background: rgba(255, 255, 255, 0.4);
+            border-color: #fff;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* Calendar Controls & Navigation */
+        .calendar-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: #fff;
+            border-bottom: 1px solid #eee;
+        }
+
+        .nav-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        .nav-btn:hover {
+            background: #357abd;
+        }
+
+        /* Calendar Grid */
+        .calendar-body {
+            padding: 20px;
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+        }
+
+        .day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-color);
+            transition: background 0.2s;
+        }
+
+        .day:hover:not(.empty) {
+            background: #eef5fc;
+        }
+
+        .day.empty {
+            cursor: default;
+        }
+
+        .day.today {
+            background: var(--primary-color);
+            color: white;
+            border-radius: 50%;
+        }
+
+        /* Default fallback background if no image is uploaded */
+        .default-bg {
+            background: linear-gradient(135deg, #74b9ff, #a29bfe);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calendar-container">
+        <div class="photo-header default-bg" id="photo-banner">
+            <div class="month-year-display">
+                <h1 id="month-name">January</h1>
+                <p id="year-name">2026</p>
+            </div>
+            <label class="upload-btn" for="file-input">
+                Change Photo
+                <input type="file" id="file-input" accept="image/*">
+            </label>
+        </div>
+
+        <div class="calendar-controls">
+            <button class="nav-btn" id="prev-btn">&lt; Prev</button>
+            <button class="nav-btn" id="today-btn">Today</button>
+            <button class="nav-btn" id="next-btn">Next &gt;</button>
+        </div>
+
+        <div class="calendar-body">
+            <div class="weekdays">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div class="days-grid" id="days-container"></div>
+        </div>
+    </div>
+
+    <script>
+        // App State
+        let currentDate = new Date();
+        const monthNames = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        ];
+
+        // DOM Elements
+        const monthNameEl = document.getElementById('month-name');
+        const yearNameEl = document.getElementById('year-name');
+        const daysContainer = document.getElementById('days-container');
+        const photoBanner = document.getElementById('photo-banner');
+        const fileInput = document.getElementById('file-input');
+        
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const todayBtn = document.getElementById('today-btn');
+
+        // Render Calendar Elements
+        function renderCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+
+            // Update Header Texts
+            monthNameEl.innerText = monthNames[month];
+            yearNameEl.innerText = year;
+
+            // Load Saved Photo
+            updateMonthPhoto(year, month);
+
+            // Clear previous cells
+            daysContainer.innerHTML = '';
+
+            // Get first day of the month and total days
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const totalDays = new Date(year, month + 1, 0).getDate();
+            
+            const today = new Date();
+
+            // Render Empty slots for previous month padding
+            for (let i = 0; i < firstDayIndex; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.classList.add('day', 'empty');
+                daysContainer.appendChild(emptyCell);
+            }
+
+            // Render Day Cells
+            for (let day = 1; day <= totalDays; day++) {
+                const dayCell = document.createElement('div');
+                dayCell.classList.add('day');
+                dayCell.innerText = day;
+
+                // Highlight today's date
+                if (day === today.getDate() && month === today.getMonth() && year === today.getFullYear()) {
+                    dayCell.classList.add('today');
+                }
+
+                daysContainer.appendChild(dayCell);
+            }
+        }
+
+        // Handle Dynamic Photos using LocalStorage
+        function updateMonthPhoto(year, month) {
+            // Storage key unique to each month and year combo (e.g., "cal-photo-2026-5")
+            const storageKey = `cal-photo-${year}-${month}`;
+            const savedPhoto = localStorage.getItem(storageKey);
+
+            if (savedPhoto) {
+                photoBanner.classList.remove('default-bg');
+                photoBanner.style.backgroundImage = `url('${savedPhoto}')`;
+            } else {
+                // Strip custom inline style and fallback to gradient class
+                photoBanner.style.backgroundImage = '';
+                photoBanner.classList.add('default-bg');
+            }
+        }
+
+        // Image upload and Base64 conversion
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Stop execution and alert user if the image is larger than 4MB
+            if (file.size > 4 * 1024 * 1024) {
+                alert("This photo is too large for the app's memory! Please use a cropped or compressed photo smaller than 4MB.");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const base64Image = event.target.result;
+                const year = currentDate.getFullYear();
+                const month = currentDate.getMonth();
+                const storageKey = `cal-photo-${year}-${month}`;
+
+                try {
+                    localStorage.setItem(storageKey, base64Image);
+                    updateMonthPhoto(year, month);
+                } catch (error) {
+                    alert("Storage full! Try a smaller or compressed photo.");
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Navigation Event Listeners
+        prevBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+        });
+
+        todayBtn.addEventListener('click', () => {
+            currentDate = new Date();
+            renderCalendar();
+        });
+
+        // Initial App Load
+        renderCalendar();
+    </script>
+</body>
+</html>
